@@ -9,16 +9,17 @@
 # -------------------------------------------------
 
 # 1. Verificar que se ejecuta con sudo (necesario para editar configuraciones)
-if [[ $EUID -ne 0 ]]; then
-   echo "❌ Uso: sudo $0 nombre_del_proyecto" >&2
-   exit 1
+if [[ $EUID -eq 0 ]]; then
+    echo "❌ No se debe iniciar este script con sudo"
+    echo "❌ Uso: $0 nombre_del_proyecto" >&2
+    exit 1    
 fi
 
 # 2. Parámetro: nombre del proyecto (ej. "javascript", "worldcode")
 PROJECT_NAME="$1"
 if [[ -z "$PROJECT_NAME" ]]; then
-   echo "❌ Error: Debes especificar el nombre del proyecto (ej. sudo $0 javascript)" >&2
-   echo "   Ejemplo: sudo $0 javascript" >&2
+   echo "❌ Error: Debes especificar el nombre del proyecto (ej. $0 javascript)" >&2
+   echo "   Ejemplo: $0 javascript" >&2
    exit 1
 fi
 
@@ -42,7 +43,7 @@ mkdir -p "$PROJECT_DIR"
 echo "📁 Creando directorio del proyecto: $PROJECT_DIR"
 
 # 8. Crear el VirtualHost (contenido mínimo y funcional)
-cat > "$VHOST_FILE" <<EOF
+sudo bash -c "cat > "$VHOST_FILE" <<EOF
 <VirtualHost *:80>
     ServerName ${DOMAIN}
     DocumentRoot ${PROJECT_DIR}
@@ -58,24 +59,24 @@ cat > "$VHOST_FILE" <<EOF
     ErrorLog \${APACHE_LOG_DIR}/${PROJECT_NAME}-error.log
     CustomLog \${APACHE_LOG_DIR}/${PROJECT_NAME}-access.log combined
 </VirtualHost>
-EOF
+EOF"
 echo "📄 Creando VirtualHost: $VHOST_FILE"
 
 # 9. Habilitar el VirtualHost (enlazar a sites-enabled)
-ln -sf "$VHOST_FILE" "/etc/apache2/sites-enabled/${PROJECT_NAME}.conf"
+sudo ln -sf "$VHOST_FILE" "/etc/apache2/sites-enabled/${PROJECT_NAME}.conf"
 echo "🔗 Habilitando VirtualHost en /etc/apache2/sites-enabled/"
 
 # 10. Añadir entrada al archivo /etc/hosts (para resolver .test localmente)
 #     (solo se hace una vez por dominio; evita duplicados)
 if ! grep -q "\.${DOMAIN}\s" /etc/hosts; then
-    echo "127.0.0.1 ${DOMAIN}" >> /etc/hosts
+    sudo echo "127.0.0.1 ${DOMAIN}" >> /etc/hosts
     echo "🔗 Añadiendo ${DOMAIN} → 127.0.0.1 en /etc/hosts"
 else
     echo "ℹ️ ${DOMAIN} ya está en /etc/hosts (no se añade duplicado)"
 fi
 
 # 11. Reiniciar Apache para aplicar cambios
-systemctl restart apache2
+sudo systemctl restart apache2
 echo "🔄 Apache reiniciado exitosamente"
 
 # 12. Mensaje final claro y útil
